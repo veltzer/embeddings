@@ -7,7 +7,7 @@ trained is committed here.
 
 The languages are a parameter, not part of the design: each is a table under
 `[languages]` in `embeddings.toml`, and every script takes `--lang`. Today
-that is Hebrew (`he`), English (`en`) and Russian (`ru`).
+that is Hebrew (`he`), English (`en`), Russian (`ru`) and French (`fr`).
 
 ## What a release holds
 
@@ -95,7 +95,9 @@ Hebrew results are noisier than English ones, for one reason: Hebrew
 attaches prefixes to the word (ו, ה, ב, ל, מ, ש, כ), so a word's nearest
 neighbors are often its own prefixed forms, and an analogy's answer often
 comes out with a prefix on it. Russian has a milder version of the same:
-its inflected forms (six cases, three genders) are separate words.
+its inflected forms (six cases, three genders) are separate words. French
+loses its accents to the tokenizer like every Latin script (`été` is `ete`,
+and `ou` and `où` share a row).
 
 ## Building it
 
@@ -115,7 +117,10 @@ scripts/release.py                    # gh release create
    part, each checked against its published sha1, into `download/`. A
    language may cap it with `max_download_bytes`; English does, at
    2.5 GB of its ~26 GB, which in the 20261001 dump is its first 5 parts
-   (2.1 GB), and so does Russian.
+   (2.1 GB), and so do Russian and French. `--date` takes the dump of that
+   date instead of the newest one: a language added to an existing release
+   is trained from a dump dated like the others, so it joins that release
+   rather than starting a new one.
 2. `extract.py` - articles only, no redirects; templates, references, file,
    category and interwiki links dropped; one tokenized paragraph per line in
    `out/<lang>/corpus.txt`.
@@ -124,6 +129,18 @@ scripts/release.py                    # gh release create
 4. `align.py` - `final.vec`, in the shared space.
 
 Everything under `download/` and `out/` is ignored by git.
+
+Adding a language to a release needs the pivot's `trained.vec` (to align
+to) and every other language's `final.vec` and step stats (to export). When
+`out/` no longer has them, they come back from the release itself: the
+pivot's released table is its `trained.vec` up to the centring `align.py`
+repeats, each released table is its language's `final.vec`, the step stats
+are its entry in the release's `manifest.json`, and its `.vec.gz` goes into
+`out/release/` newer than the `final.vec`, so `export.py` keeps it byte for
+byte. French was added to `20261001` that way: run the four steps for the
+new language alone (`download.py --lang fr --date 20261001`, then
+`extract.py`, `train.py` and `align.py`), then `export.py` and
+`release.py`.
 
 The CI build (`rsconstruct build`) checks the code - ruff, pyrefly, pytest
 and the linters - and builds the browser demo from the pinned release. It

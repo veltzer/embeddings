@@ -30,7 +30,7 @@ words = 200000
 # Pinned rather than "latest" so the site is a function of this repository:
 # a new release reaches the site when this line says so.
 release = "20261001"
-languages = ["en", "he", "ru"]
+languages = ["en", "he", "ru", "fr"]
 # 50,000 words of 300 int8 dimensions: about 16 MB per language.
 words = 50000
 
@@ -61,6 +61,16 @@ name = "Russian"
 namespace_aliases = ["Изображение", "К"]
 # ~6 GB compressed in all; capped like English, and for the same reason.
 max_download_bytes = 2500000000
+
+[languages.fr]
+name = "French"
+# No namespace_aliases: frwiki's one alias, Image, is English and so already
+# known. ~7 GB compressed in all; capped like English and Russian.
+max_download_bytes = 2500000000
+
+[languages.fr.train]
+# Capped to a corpus about the size of English's, so the same three passes.
+epoch = 3
 
 [languages.ru.train]
 # A corpus the size of English's, so the same three passes.

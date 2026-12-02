@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Download a language's Wikipedia articles dump.
 
-Takes the newest dump whose articles job is done, in its numbered parts,
-in page-id order, up to the language's max_download_bytes if it has one.
+Takes the newest dump whose articles job is done (or, with --date, the dump
+of that date, so that a language added to a release is trained from a dump
+dated like the others), in its numbered parts, in page-id order, up to the language's max_download_bytes if it has one.
 Every part is checked against the sha1 the dump publishes; a part already
 on disk with the right sha1 is not downloaded again.
 """
@@ -41,9 +42,15 @@ def get(url: str) -> bytes:
         return body
 
 
-def newest_done(wiki: str) -> tuple[str, dict[str, Any]]:
+def newest_done(wiki: str, wanted: str | None = None) -> tuple[str, dict[str, Any]]:
+    """The newest dump whose articles job is done, or the dump of date `wanted`."""
     index = get(f"{DUMPS}/{wiki}/").decode()
-    for date in sorted(set(re.findall(r'href="(\d{8})/"', index)), reverse=True):
+    dates = sorted(set(re.findall(r'href="(\d{8})/"', index)), reverse=True)
+    if wanted is not None:
+        if wanted not in dates:
+            sys.exit(f"{wiki} has no dump dated {wanted}: {', '.join(dates)}")
+        dates = [wanted]
+    for date in dates:
         try:
             status = json.loads(get(f"{DUMPS}/{wiki}/{date}/dumpstatus.json"))
         except urllib.error.HTTPError:
@@ -51,7 +58,7 @@ def newest_done(wiki: str) -> tuple[str, dict[str, Any]]:
         job = status["jobs"].get("articlesdump", {})
         if job.get("status") == "done":
             return date, job["files"]
-    sys.exit(f"no finished articles dump for {wiki}")
+    sys.exit(f"no finished articles dump for {wiki}" + (f" dated {wanted}" if wanted else ""))
 
 
 def sha1(path: Path) -> str:
@@ -78,10 +85,12 @@ def fetch(url: str, path: Path, expected_sha1: str) -> None:
 
 
 def main() -> None:
-    args = lang_parser(__doc__.splitlines()[0]).parse_args()
+    parser = lang_parser(__doc__.splitlines()[0])
+    parser.add_argument("--date", help="the dump of this date (YYYYMMDD) instead of the newest finished one")
+    args = parser.parse_args()
     budget = load_config()["languages"][args.lang].get("max_download_bytes")
     wiki = f"{args.lang}wiki"
-    date, files = newest_done(wiki)
+    date, files = newest_done(wiki, args.date)
     parts = sorted((name for name in files if first_page(name) >= 0), key=first_page)
     chosen: list[str] = []
     total = 0
